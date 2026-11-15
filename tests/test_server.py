@@ -11,7 +11,12 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
 
+import os
+import sqlite3
+import tempfile
+
 import server
+from goldenbrick import auth
 from goldenbrick.agents import orchestrator
 
 from .helpers import StubClient
@@ -67,15 +72,35 @@ class ServerTests(unittest.TestCase):
         self.base = f"http://127.0.0.1:{self.srv.server_address[1]}"
         self.patch = mock.patch.object(server, "run_org", stub_run_org(StubClient))
         self.patch.start()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.store = auth.Store(Path(self.tmp.name) / "t.db", b"k" * 32)
+        self.env = mock.patch.dict(os.environ, {"AUTH_SKIP_DNS": "1"})
+        self.env.start()
+        self.sp = mock.patch.object(server, "STORE", self.store)
+        self.sp.start()
+        server.AUTH_RATE.clear()
+        self.n = 0
 
     def tearDown(self):
         self.patch.stop()
+        self.sp.stop()
+        self.env.stop()
         self.srv.shutdown()
         self.srv.server_close()
+        self.store._db.close()
+        self.tmp.cleanup()
 
-    def make_user(self):
+    def make_user(self, email=None, password="brick-Strong-123"):
+        """Full sign-up: email + password, then the authenticator code; returns a signed-in client."""
+        self.n += 1
         c = Client(self.base)
-        c.req("GET", "/")                                              # the page hands out the owner cookie
+        c.email, c.password = email or f"user{self.n}@gmail.com", password
+        s, _, b = c.req("POST", "/api/auth/signup", {"email": c.email, "password": password})
+        self.assertEqual(s, 200, b)
+        d = json.loads(b)
+        c.secret = d["secret"]
+        s, c.headers, b = c.req("POST", "/api/auth/setup-verify", {"id": d["setup_id"], "code": auth.totp(c.secret)})
+        self.assertEqual(s, 200, b)
         return c
 
     def create(self, c, brief="120 m2 family house in Beirut", **extra):
@@ -84,11 +109,11 @@ class ServerTests(unittest.TestCase):
         return json.loads(b)["job_id"]
 
     def test_page_sets_a_httponly_samesite_cookie_and_security_headers(self):
-        c = Client(self.base)
+        c = self.make_user()
+        self.assertIn("HttpOnly", c.headers["Set-Cookie"])           # the session cookie after sign-up
+        self.assertIn("SameSite=Strict", c.headers["Set-Cookie"])
         s, h, _ = c.req("GET", "/")
         self.assertEqual(s, 200)
-        self.assertIn("HttpOnly", h["Set-Cookie"])
-        self.assertIn("SameSite=Strict", h["Set-Cookie"])
         self.assertEqual(h["X-Content-Type-Options"], "nosniff")
         self.assertEqual(h["X-Frame-Options"], "DENY")
         self.assertIn("frame-ancestors 'none'", h["Content-Security-Policy"])
@@ -134,6 +159,80 @@ class ServerTests(unittest.TestCase):
             codes = [c.req("POST", "/api/jobs", {"brief": "120 m2 house"})[0] for _ in range(5)]
         self.assertEqual(codes[:3], [202, 202, 202])
         self.assertEqual(codes[3:], [429, 429])
+
+    # ------------------------------------------------------------ accounts, two-step sign-in, encryption
+    def test_signed_out_visitors_cannot_start_or_read_analyses(self):
+        c = Client(self.base)
+        self.assertEqual(c.req("POST", "/api/jobs", {"brief": "120 m2 house"})[0], 401)
+        self.assertEqual(c.req("GET", "/api/history")[0], 401)
+        self.assertEqual(c.req("GET", "/api/auth/me")[0], 401)
+
+    def test_fake_disposable_and_weak_sign_ups_are_refused(self):
+        c = Client(self.base)
+        for email, pw in (("not-an-email", "brick-Strong-123"), ("a@mailinator.com", "brick-Strong-123"),
+                          ("a@example.com", "brick-Strong-123"), ("b@gmail.com", "short1"), ("c@gmail.com", "onlyletterslong")):
+            self.assertEqual(c.req("POST", "/api/auth/signup", {"email": email, "password": pw})[0], 400, email)
+        with mock.patch.dict(os.environ, {"AUTH_SKIP_DNS": "0"}), mock.patch.object(auth, "domain_receives_mail", return_value=False):
+            s, _, b = c.req("POST", "/api/auth/signup", {"email": "x@no-mail-here.tld", "password": "brick-Strong-123"})
+        self.assertEqual(s, 400)
+        self.assertIn("does not receive email", json.loads(b)["error"])
+
+    def test_sign_in_needs_password_and_a_fresh_authenticator_code(self):
+        u = self.make_user()
+        c = Client(self.base)
+        s, _, b = c.req("POST", "/api/auth/login", {"email": u.email, "password": "wrong-password-1"})
+        self.assertEqual(s, 400)
+        s, _, b = c.req("POST", "/api/auth/login", {"email": u.email, "password": u.password})
+        self.assertEqual(s, 200)
+        lid = json.loads(b)["login_id"]
+        self.assertEqual(c.req("GET", "/api/auth/me")[0], 401)                 # password alone is not enough
+        self.assertEqual(c.req("POST", "/api/auth/login-verify", {"id": lid, "code": "000000"})[0], 400)
+        used = auth.totp(u.secret)                                              # already used at sign-up: replay refused
+        self.assertEqual(c.req("POST", "/api/auth/login-verify", {"id": lid, "code": used})[0], 400)
+        nxt = auth.totp(u.secret, int(time.time() // 30) + 1)
+        self.assertEqual(c.req("POST", "/api/auth/login-verify", {"id": lid, "code": nxt})[0], 200)
+        s, d = c.get_json("/api/auth/me")
+        self.assertEqual((s, d["email"]), (200, u.email))
+
+    def test_logout_revokes_the_session_token(self):
+        c = self.make_user()
+        self.assertEqual(c.req("GET", "/api/auth/me")[0], 200)
+        c.req("POST", "/api/auth/logout")
+        self.assertEqual(c.req("GET", "/api/auth/me")[0], 401)
+
+    def test_database_holds_no_readable_secrets(self):
+        c = self.make_user(email="layla.client@gmail.com")
+        job = self.create(c, "Secret villa project in Faqra for Mr Client")
+        c.wait(job)
+        time.sleep(0.2)
+        self.assertEqual(len(self.store.estimates(self.store.session_user(self._cookie(c)))), 1)
+        raw = Path(self.store.path).read_bytes()
+        for wal in Path(self.tmp.name).glob("t.db-wal"):
+            raw += wal.read_bytes()
+        for secret in (b"layla.client@gmail.com", b"Faqra", c.secret.encode(), c.password.encode(), self._cookie(c).encode()):
+            self.assertNotIn(secret, raw)                                       # emails, briefs, keys, passwords, tokens
+
+    def test_each_user_sees_only_their_own_estimates(self):
+        a, b = self.make_user(), self.make_user()
+        a.wait(self.create(a, "Alpha warehouse"))
+        time.sleep(0.2)
+        s, ha = a.get_json("/api/history")
+        s, hb = b.get_json("/api/history")
+        self.assertEqual([e["brief"] for e in ha], ["Alpha warehouse"])
+        self.assertEqual(hb, [])
+
+    def test_wrong_key_never_decrypts_the_database(self):
+        self.make_user()
+        path = self.store.path
+        self.store._db.close()
+        other = auth.Store(path, b"z" * 32)                                     # a thief with the file but not the key
+        self.assertEqual(other._q("SELECT COUNT(*) FROM users", one=True)[0], 0)
+        other._db.close()
+        self.store._db = sqlite3.connect(":memory:")                           # keep tearDown simple
+
+    def _cookie(self, c):
+        return next(ck.value for h in c.opener.handlers if isinstance(h, urllib.request.HTTPCookieProcessor)
+                    for ck in h.cookiejar if ck.name == server.SESSION_COOKIE)
 
     def test_daily_budget_cap_stops_new_analyses(self):
         c = self.make_user()

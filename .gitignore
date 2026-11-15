@@ -8,3 +8,6 @@ evals/results/
 # Obsidian vault: only the agent task-flow map is shared, not personal notes or app settings
 Koukss/*
 !Koukss/GoldenBrick Guild/
+
+# encrypted database (never commit; the key lives only in the host's secrets)
+data/

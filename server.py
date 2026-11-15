@@ -29,7 +29,7 @@ from pathlib import Path
 import anthropic
 
 from goldenbrick.agent import run_agent
-from goldenbrick import flowgraph
+from goldenbrick import auth, flowgraph
 from goldenbrick.agents import directory, run_org
 from goldenbrick.agents.state import OrgRun
 from goldenbrick.input_guard import ALLOWED, InputRejected
@@ -43,7 +43,10 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname
 HERE = Path(__file__).parent
 INDEX = HERE / "web" / "index.html"
 MAX_BODY = 40 * 1024 * 1024
-OWNER_COOKIE = "goldenbrick_owner"
+SESSION_COOKIE = "gb_session"
+STORE = auth.Store.from_env()                # encrypted accounts + estimates (see goldenbrick/auth.py)
+AUTH_RATE: dict[str, list[float]] = {}
+AUTH_LIMIT = 20                              # sign-in / sign-up attempts per IP per minute
 RATE_LIMIT, RATE_WINDOW = 10, 60.0          # job creations per IP per minute
 JOB_TTL, MAX_JOBS = 2 * 3600, 200
 JOBS: dict[str, dict] = {}
@@ -67,7 +70,8 @@ def _record_spend(usd: float) -> None:
         _spent_today()
         SPEND["usd"] += max(0.0, float(usd or 0))
 
-STATIC_FILES = {"three.min.js": "vendor/three.min.js", "viewer3d.js": "viewer3d.js", "graph.js": "graph.js"}
+STATIC_FILES = {"three.min.js": "vendor/three.min.js", "viewer3d.js": "viewer3d.js", "graph.js": "graph.js",
+                "qrcode.min.js": "vendor/qrcode.min.js", "auth.js": "auth.js"}
 AVATARS = {a["avatar"] for a in directory() if a["avatar"]}
 CSP_PAGE = ("default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
             "script-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
@@ -130,6 +134,15 @@ def _run_job(job_id: str, brief: str, paths: list[Path], tmp: Path, engine: str)
         if cost is None and job.get("org_run") is not None:
             cost = job["org_run"].cost_usd()               # failed runs still spent tokens
         _record_spend(cost or 0.0)
+        try:                                               # keep the client's estimate, encrypted, in their account
+            boq = job.get("boq") or {}
+            STORE.save_estimate(job["owner"], {
+                "brief": brief[:4000], "status": job.get("status"), "summary": (job.get("summary") or "")[:6000],
+                "project": boq.get("project"), "total_usd": boq.get("grand_total_usd"), "quality": boq.get("quality"),
+                "estimate_type": boq.get("estimate_type"), "lines": len(boq.get("lines") or []),
+                "error": job.get("error"), "files": [p.name.split("_", 1)[-1] for p in paths]})
+        except Exception:
+            log.exception("could not save estimate")
 
 
 def _purge_jobs() -> None:
@@ -151,7 +164,7 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     # ------------------------------------------------------------ helpers
-    def _owner(self) -> str | None:
+    def _token(self) -> str | None:
         raw = self.headers.get("Cookie")
         if not raw:
             return None
@@ -159,7 +172,18 @@ class Handler(BaseHTTPRequestHandler):
             c = http.cookies.SimpleCookie(raw)
         except http.cookies.CookieError:
             return None
-        return c[OWNER_COOKIE].value if OWNER_COOKIE in c else None
+        return c[SESSION_COOKIE].value if SESSION_COOKIE in c else None
+
+    def _owner(self) -> str | None:
+        """The signed-in user's id, from a valid, unexpired session token (None if not signed in)."""
+        return STORE.session_user(self._token())
+
+    def _set_session(self, token: str | None) -> None:
+        secure = "; Secure" if os.environ.get("TRUST_PROXY") == "1" and self.headers.get("X-Forwarded-Proto") == "https" else ""
+        if token:
+            self._cookie = f"{SESSION_COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={auth.SESSION_TTL}{secure}"
+        else:
+            self._cookie = f"{SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0{secure}"
 
     def _send(self, code: int, body: bytes, ctype: str, extra: dict | None = None, csp: str = CSP_PAGE):
         self.send_response(code)
@@ -172,9 +196,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Security-Policy", csp)
         for k, v in (extra or {}).items():
             self.send_header(k, v)
-        if getattr(self, "_new_owner", None):
-            secure = "; Secure" if os.environ.get("TRUST_PROXY") == "1" and self.headers.get("X-Forwarded-Proto") == "https" else ""
-            self.send_header("Set-Cookie", f"{OWNER_COOKIE}={self._new_owner}; Path=/; HttpOnly; SameSite=Strict{secure}")
+        if getattr(self, "_cookie", None):
+            self.send_header("Set-Cookie", self._cookie)
         self.end_headers()
         self.wfile.write(body)
 
@@ -236,9 +259,15 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         parts = self.path.split("?")[0].strip("/").split("/")
         if parts == [""]:
-            if not self._owner():
-                self._new_owner = secrets.token_urlsafe(24)
             return self._send(200, INDEX.read_bytes(), "text/html; charset=utf-8")
+        if parts == ["api", "auth", "me"]:
+            uid = self._owner()
+            return self._json(200, {"email": STORE.email_of(uid)}) if uid else self._json(401, {"error": "Please sign in."})
+        if parts == ["api", "history"]:
+            uid = self._owner()
+            if not uid:
+                return self._json(401, {"error": "Please sign in."})
+            return self._json(200, STORE.estimates(uid))
         if len(parts) == 2 and parts[0] == "static" and parts[1] in STATIC_FILES:      # whitelist, no path traversal
             return self._send(200, (HERE / "web" / STATIC_FILES[parts[1]]).read_bytes(), "text/javascript; charset=utf-8")
         if len(parts) == 3 and parts[:2] == ["static", "agents"] and parts[2] in AVATARS:   # registry whitelist
@@ -275,24 +304,52 @@ class Handler(BaseHTTPRequestHandler):
         if not self._same_origin():
             return self._json(403, {"error": "Cross-origin request refused."})
         parts = self.path.strip("/").split("/")
+        if parts[:2] == ["api", "auth"] and len(parts) == 3:
+            return self._auth(parts[2])
         if parts == ["api", "jobs"]:
             return self._create_job()
         if len(parts) == 4 and parts[:2] == ["api", "jobs"] and parts[3] == "rfq":
             return self._rfq(parts[2])
         self._json(404, {"error": "Not found."})
 
-    def _rate_limited(self) -> bool:
+    def _rate_limited(self, table: dict | None = None, limit: int | None = None) -> bool:
+        table = RATE if table is None else table
+        limit = RATE_LIMIT if limit is None else limit
         ip, now = self.client_address[0], time.time()
         if os.environ.get("TRUST_PROXY") == "1":          # behind a cloud load balancer: use the real client address
             fwd = self.headers.get("X-Forwarded-For", "").split(",")[-1].strip()
             ip = fwd or ip
         with LOCK:
-            hits = [t for t in RATE.get(ip, []) if now - t < RATE_WINDOW]
-            if len(hits) >= RATE_LIMIT:
-                RATE[ip] = hits
+            hits = [t for t in table.get(ip, []) if now - t < RATE_WINDOW]
+            if len(hits) >= limit:
+                table[ip] = hits
                 return True
-            RATE[ip] = hits + [now]
+            table[ip] = hits + [now]
         return False
+
+    def _auth(self, action: str):
+        if action == "logout":
+            STORE.logout(self._token())
+            self._set_session(None)
+            return self._json(200, {"ok": True})
+        if action not in ("signup", "setup-verify", "login", "login-verify"):
+            return self._json(404, {"error": "Not found."})
+        if self._rate_limited(AUTH_RATE, AUTH_LIMIT):
+            return self._json(429, {"error": "Too many attempts. Please wait a minute."})
+        body = self._body()
+        if body is None:
+            return
+        try:
+            if action == "signup":
+                return self._json(200, STORE.signup(body.get("email"), body.get("password")))
+            if action == "login":
+                return self._json(200, {"login_id": STORE.login(body.get("email"), body.get("password"))})
+            done = STORE.finish_setup if action == "setup-verify" else STORE.finish_login
+            token, email = done(body.get("id"), body.get("code"))
+            self._set_session(token)
+            return self._json(200, {"email": email})
+        except auth.AuthError as e:
+            return self._json(400, {"error": str(e)})
 
     def _create_job(self):
         if self._rate_limited():
@@ -316,7 +373,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(400, {"error": "Describe the project or attach a drawing."})
         owner = self._owner()
         if not owner:
-            owner = self._new_owner = secrets.token_urlsafe(24)
+            return self._json(401, {"error": "Please sign in first."})
         tmp = Path(tempfile.mkdtemp(prefix="goldenbrick_"))
         paths = []
         for i, f in enumerate((files if isinstance(files, list) else [])[:20]):
