@@ -1,0 +1,13 @@
+{
+  "name": "GoldenBrick Guild",
+  "short_name": "GoldenBrick",
+  "description": "AI agents for preliminary civil-engineering estimates: materials, quantities, prices and a 3D concept.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0f141d",
+  "theme_color": "#0f141d",
+  "icons": [
+    {"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}
+  ]
+}

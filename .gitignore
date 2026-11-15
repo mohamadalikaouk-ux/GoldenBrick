@@ -1,0 +1,10 @@
+.env
+__pycache__/
+.venv/
+outbox/
+output/
+evals/results/
+
+# Obsidian vault: only the agent task-flow map is shared, not personal notes or app settings
+Koukss/*
+!Koukss/GoldenBrick Guild/

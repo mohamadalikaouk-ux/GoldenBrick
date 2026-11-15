@@ -1,0 +1,2 @@
+timestamp,suite,pass_rate,passed,cases,human_cases,avg_cost_usd,note
+2026-11-14T15:06,concept,1.000,20,20,0,0.0480,first live run: concept mode + location rules + sanity checks

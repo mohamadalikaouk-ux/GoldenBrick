@@ -1,0 +1,14 @@
+# One-click deploy on Render (Blueprint): New + > Blueprint > pick this repository.
+services:
+  - type: web
+    name: goldenbrick
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: ANTHROPIC_API_KEY      # paste the key in Render's dashboard when asked; never commit it
+        sync: false
+      - key: MAX_DAILY_USD          # stop new AI analyses once this much has been spent today
+        value: "3"
+      - key: MAX_RUNNING
+        value: "3"
