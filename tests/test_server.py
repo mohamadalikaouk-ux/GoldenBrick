@@ -230,6 +230,28 @@ class ServerTests(unittest.TestCase):
         other._db.close()
         self.store._db = sqlite3.connect(":memory:")                           # keep tearDown simple
 
+    def test_assistant_needs_sign_in_and_returns_form_fields(self):
+        self.assertEqual(Client(self.base).req("POST", "/api/chat", {"messages": [{"role": "user", "text": "hi"}]})[0], 401)
+        c = self.make_user()
+        fake = ({"reply": "Great, a 150 m2 house in Byblos.", "ready": True,
+                 "fields": {"project_type": "Family house", "area_m2": 150, "budget_usd": 60000, "location": "Byblos",
+                            "quality": "standard", "notes": "sea view"}}, {"input": 100, "output": 50, "cache_read": 0, "cache_write": 0})
+        with mock.patch.object(server.chat, "reply", return_value=fake) as m, mock.patch.object(server, "make_client"):
+            s, _, b = c.req("POST", "/api/chat", {"messages": [{"role": "user", "text": "150 m2 house Byblos"}], "files": ["plan.pdf"]})
+        self.assertEqual(s, 200)
+        self.assertEqual(json.loads(b)["fields"]["area_m2"], 150)
+        self.assertEqual(m.call_args[0][2], ["plan.pdf"])
+
+    def test_assistant_conversation_is_cleaned_and_bounded(self):
+        from goldenbrick import chat
+        msgs = chat._messages([{"role": "assistant", "text": "hello"}, {"role": "user", "text": "a"}, {"role": "user", "text": "b"},
+                               {"role": "system", "text": "x" * 5000}], ["plan.pdf"])
+        self.assertEqual(msgs[0]["role"], "user")                       # never starts with the assistant
+        self.assertTrue(all(m["role"] in ("user", "assistant") for m in msgs))
+        self.assertTrue(all(a["role"] != b["role"] for a, b in zip(msgs, msgs[1:])))
+        self.assertLessEqual(len(msgs[-1]["content"]), chat.MAX_CHARS + 200)
+        self.assertIn("plan.pdf", msgs[-1]["content"])
+
     def _cookie(self, c):
         return next(ck.value for h in c.opener.handlers if isinstance(h, urllib.request.HTTPCookieProcessor)
                     for ck in h.cookiejar if ck.name == server.SESSION_COOKIE)

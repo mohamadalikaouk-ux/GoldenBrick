@@ -148,11 +148,10 @@ class Store:
         raw = os.environ.get("DATA_ENCRYPTION_KEY", "").strip()
         if raw:
             key = base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4))
-        else:
-            key = secrets.token_bytes(32)
-            log.warning("DATA_ENCRYPTION_KEY is not set: using a temporary key, accounts will not survive a restart. "
-                        "Set it to: %s", base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())
-        return cls(os.environ.get("DB_PATH", Path(__file__).resolve().parent.parent / "data" / "goldenbrick.db"), key)
+            return cls(os.environ.get("DB_PATH", Path(__file__).resolve().parent.parent / "data" / "goldenbrick.db"), key)
+        # no key configured: keep everything in memory only (nothing is written to disk) until a key is set
+        log.warning("DATA_ENCRYPTION_KEY is not set: accounts are kept in memory only and vanish on restart.")
+        return cls(":memory:", secrets.token_bytes(32))
 
     # -- crypto helpers
     def enc(self, plain: bytes, aad: str) -> bytes:

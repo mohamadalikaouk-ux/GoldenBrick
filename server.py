@@ -29,7 +29,8 @@ from pathlib import Path
 import anthropic
 
 from goldenbrick.agent import run_agent
-from goldenbrick import auth, flowgraph
+from goldenbrick import auth, chat, flowgraph
+from goldenbrick.agent import make_client, usage_cost
 from goldenbrick.agents import directory, run_org
 from goldenbrick.agents.state import OrgRun
 from goldenbrick.input_guard import ALLOWED, InputRejected
@@ -47,6 +48,8 @@ SESSION_COOKIE = "gb_session"
 STORE = auth.Store.from_env()                # encrypted accounts + estimates (see goldenbrick/auth.py)
 AUTH_RATE: dict[str, list[float]] = {}
 AUTH_LIMIT = 20                              # sign-in / sign-up attempts per IP per minute
+CHAT_RATE: dict[str, list[float]] = {}
+CHAT_LIMIT = 30                              # assistant messages per IP per minute
 RATE_LIMIT, RATE_WINDOW = 10, 60.0          # job creations per IP per minute
 JOB_TTL, MAX_JOBS = 2 * 3600, 200
 JOBS: dict[str, dict] = {}
@@ -71,7 +74,7 @@ def _record_spend(usd: float) -> None:
         SPEND["usd"] += max(0.0, float(usd or 0))
 
 STATIC_FILES = {"three.min.js": "vendor/three.min.js", "viewer3d.js": "viewer3d.js", "graph.js": "graph.js",
-                "qrcode.min.js": "vendor/qrcode.min.js", "auth.js": "auth.js"}
+                "qrcode.min.js": "vendor/qrcode.min.js", "auth.js": "auth.js", "chat.js": "chat.js"}
 AVATARS = {a["avatar"] for a in directory() if a["avatar"]}
 CSP_PAGE = ("default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
             "script-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
@@ -306,6 +309,8 @@ class Handler(BaseHTTPRequestHandler):
         parts = self.path.strip("/").split("/")
         if parts[:2] == ["api", "auth"] and len(parts) == 3:
             return self._auth(parts[2])
+        if parts == ["api", "chat"]:
+            return self._chat()
         if parts == ["api", "jobs"]:
             return self._create_job()
         if len(parts) == 4 and parts[:2] == ["api", "jobs"] and parts[3] == "rfq":
@@ -326,6 +331,29 @@ class Handler(BaseHTTPRequestHandler):
                 return True
             table[ip] = hits + [now]
         return False
+
+    def _chat(self):
+        """Goldie, the assistant: signed-in users only, rate-limited, counted in the daily AI budget."""
+        if not self._owner():
+            return self._json(401, {"error": "Please sign in first."})
+        if self._rate_limited(CHAT_RATE, CHAT_LIMIT):
+            return self._json(429, {"error": "You're typing faster than I can think! Wait a few seconds."})
+        with LOCK:
+            over = MAX_DAILY_USD and _spent_today() >= MAX_DAILY_USD
+        if over:
+            return self._json(503, {"error": "Today's demo budget for AI has been used up. Please try again tomorrow."})
+        body = self._body()
+        if body is None:
+            return
+        history = body.get("messages") if isinstance(body.get("messages"), list) else []
+        names = [str(f) for f in body.get("files", [])][:10] if isinstance(body.get("files"), list) else []
+        try:
+            answer, usage = chat.reply(make_client(), history, names)
+        except Exception:
+            log.exception("chat failed")
+            return self._json(502, {"error": "I couldn't reach my brain just now. Please try again in a moment."})
+        _record_spend(usage_cost(usage))
+        return self._json(200, answer)
 
     def _auth(self, action: str):
         if action == "logout":
