@@ -1,25 +1,12 @@
-# For more information, please refer to https://aka.ms/vscode-docker-python
-FROM python:3-slim
-
-EXPOSE 8000
-
-# Keeps Python from generating .pyc files in the container
-ENV PYTHONDONTWRITEBYTECODE=1
-
-# Turns off buffering for easier container logging
-ENV PYTHONUNBUFFERED=1
-
-# Install pip requirements
-COPY requirements.txt .
-RUN python -m pip install -r requirements.txt
-
+FROM python:3.12-slim
+ENV PYTHONUNBUFFERED=1 HOST=0.0.0.0 PORT=8000 TRUST_PROXY=1 MAX_DAILY_USD=3 OBSIDIAN_VAULT=/app/Koukss
 WORKDIR /app
-COPY . /app
-
-# Creates a non-root user with an explicit UID and adds permission to access the /app folder
-# For more info, please refer to https://aka.ms/vscode-docker-python-configure-containers
-RUN adduser -u 5678 --disabled-password --gecos "" appuser && chown -R appuser /app
-USER appuser
-
-# During debugging, this entry point will be overridden. For more information, please refer to https://aka.ms/vscode-docker-python-debug
-CMD ["gunicorn", "--bind", "0.0.0.0:8000", "-k", "uvicorn.workers.UvicornWorker", "tests.__init__:app"]
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+RUN useradd -m app && chown -R app /app
+USER app
+EXPOSE 8000
+# ANTHROPIC_API_KEY is injected by the host as a secret environment variable; it is never baked into the image.
+# Start command is part of the image: leave Render's "Docker Command" empty.
+CMD ["python", "server.py"]
