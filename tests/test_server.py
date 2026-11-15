@@ -230,6 +230,32 @@ class ServerTests(unittest.TestCase):
         other._db.close()
         self.store._db = sqlite3.connect(":memory:")                           # keep tearDown simple
 
+    def test_account_survives_the_host_wiping_its_database(self):
+        u = self.make_user(email="once@gmail.com")
+        old_session = self._cookie(u)
+        self.store._db.close()
+        wiped = auth.Store(Path(self.tmp.name) / "wiped.db", b"k" * 32)     # restart: same key, empty database
+        self.sp.stop()
+        self.sp = mock.patch.object(server, "STORE", wiped)
+        self.sp.start()
+        self.store = wiped
+        s, d = u.get_json("/api/auth/me")                                   # still signed in after the wipe
+        self.assertEqual((s, d.get("email")), (200, "once@gmail.com"))
+        u.req("POST", "/api/auth/logout")
+        self.assertEqual(u.req("GET", "/api/auth/me")[0], 401)
+        s, _, b = u.req("POST", "/api/auth/login", {"email": "once@gmail.com", "password": u.password})
+        self.assertEqual(s, 200, b)                                         # no need to create the account again
+        code = auth.totp(u.secret, int(time.time() // 30) + 1)
+        self.assertEqual(u.req("POST", "/api/auth/login-verify", {"id": json.loads(b)["login_id"], "code": code})[0], 200)
+        self.assertNotEqual(self._cookie(u), old_session)
+
+    def test_forged_or_foreign_cookies_are_useless(self):
+        u = self.make_user()
+        other = auth.Store(":memory:", b"q" * 32)                           # another server key
+        self.assertIsNone(other.unseal(self._cookie(u), "session"))
+        self.assertIsNone(self.store.unseal(self._cookie(u) + "x", "session"))
+        self.assertIsNone(self.store.unseal(self._cookie(u), "account"))    # a session token is not an account
+
     def test_assistant_needs_sign_in_and_returns_form_fields(self):
         self.assertEqual(Client(self.base).req("POST", "/api/chat", {"messages": [{"role": "user", "text": "hi"}]})[0], 401)
         c = self.make_user()

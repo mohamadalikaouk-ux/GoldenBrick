@@ -141,6 +141,8 @@ class Store:
         self._idx_key = hmac.new(key, b"goldenbrick-email-index", hashlib.sha256).digest()
         self._lock = threading.Lock()
         self.pending: dict[str, dict] = {}
+        self.revoked: set[str] = set()                      # signed-out session ids
+        self.key_configured = False                         # True when the key comes from DATA_ENCRYPTION_KEY
         self._db = self._open()
 
     @classmethod
@@ -148,10 +150,48 @@ class Store:
         raw = os.environ.get("DATA_ENCRYPTION_KEY", "").strip()
         if raw:
             key = base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4))
-            return cls(os.environ.get("DB_PATH", Path(__file__).resolve().parent.parent / "data" / "goldenbrick.db"), key)
+            store = cls(os.environ.get("DB_PATH", Path(__file__).resolve().parent.parent / "data" / "goldenbrick.db"), key)
+            store.key_configured = True
+            return store
         # no key configured: keep everything in memory only (nothing is written to disk) until a key is set
         log.warning("DATA_ENCRYPTION_KEY is not set: accounts are kept in memory only and vanish on restart.")
         return cls(":memory:", secrets.token_bytes(32))
+
+    # -- sealed cookies: encrypted + tamper-proof blobs that only this server (its key) can open
+    def seal(self, obj: dict, purpose: str) -> str:
+        return base64.urlsafe_b64encode(self.enc(json.dumps(obj, separators=(",", ":")).encode(), f"cookie:{purpose}")).decode().rstrip("=")
+
+    def unseal(self, token: str | None, purpose: str) -> dict | None:
+        if not token:
+            return None
+        try:
+            raw = base64.urlsafe_b64decode(token + "=" * (-len(token) % 4))
+            return json.loads(self.dec(raw, f"cookie:{purpose}"))
+        except Exception:                                   # forged, damaged or sealed with another key
+            return None
+
+    def account_cookie(self, uid: str) -> str:
+        """The whole account (password hash, never the password; TOTP secret), sealed for the user's own browser,
+        so the account survives the free host wiping its disk. Unreadable and unforgeable without the server key."""
+        row = self._q("SELECT email_enc, pw_salt, pw_hash, totp_enc, created, last_step FROM users WHERE id=?", (uid,), one=True)
+        b = lambda x: base64.b64encode(x).decode()
+        return self.seal({"uid": uid, "email": self.dec(row[0], f"email:{uid}").decode(), "salt": b(row[1]), "hash": b(row[2]),
+                          "totp": self.dec(row[3], f"totp:{uid}").decode(), "created": row[4], "step": row[5] or 0}, "account")
+
+    def restore(self, account: str | None, uid: str | None = None, email: str | None = None) -> str | None:
+        """Re-create a wiped account from its sealed cookie. Returns the user id, or None."""
+        a = self.unseal(account, "account")
+        if not a or (uid and a["uid"] != uid) or (email and normalize_email(email) != a["email"]):
+            return None
+        if self._q("SELECT 1 FROM users WHERE id=?", (a["uid"],), one=True):
+            return a["uid"]
+        uid = a["uid"]
+        self._q("INSERT OR IGNORE INTO users (id, email_idx, email_enc, pw_salt, pw_hash, totp_enc, active, created, last_step) "
+                "VALUES (?,?,?,?,?,?,1,?,?)",
+                (uid, self.email_index(a["email"]), self.enc(a["email"].encode(), f"email:{uid}"), base64.b64decode(a["salt"]),
+                 base64.b64decode(a["hash"]), self.enc(a["totp"].encode(), f"totp:{uid}"), a["created"], a["step"]), write=True)
+        log.info("account restored from its sealed cookie")
+        return uid
 
     # -- crypto helpers
     def enc(self, plain: bytes, aad: str) -> bytes:
@@ -224,8 +264,9 @@ class Store:
             return p
 
     # -- sign-up
-    def signup(self, email: str, password: str) -> dict:
+    def signup(self, email: str, password: str, account: str | None = None) -> dict:
         email, password = validate_email(email), validate_password(password)
+        self.restore(account, email=email)                  # this browser already holds that account
         idx = self.email_index(email)
         existing = self._q("SELECT id, active FROM users WHERE email_idx=?", (idx,), one=True)
         if existing and existing[1]:
@@ -258,8 +299,9 @@ class Store:
         return self.new_session(p["user_id"])
 
     # -- sign-in
-    def login(self, email: str, password: str) -> str:
+    def login(self, email: str, password: str, account: str | None = None) -> str:
         email = normalize_email(email)
+        self.restore(account, email=email)                  # account wiped by the host? re-create it from the cookie
         row = self._q("SELECT id, pw_salt, pw_hash, active, fails, locked_until FROM users WHERE email_idx=?",
                       (self.email_index(email),), one=True)
         if row and row[5] > time.time():
@@ -284,25 +326,24 @@ class Store:
             self.pending.pop(login_id, None)
         return self.new_session(p["user_id"])
 
-    # -- sessions
+    # -- sessions: a sealed token {user, random session id, expiry}; survives server restarts, expires after 12 h
     def new_session(self, uid: str) -> tuple[str, str]:
-        token = secrets.token_urlsafe(32)                   # 256 bits; only its hash is stored
-        now = time.time()
-        self._q("DELETE FROM sessions WHERE expires < ?", (now,), write=True)
-        self._q("INSERT INTO sessions VALUES (?,?,?,?)", (hashlib.sha256(token.encode()).hexdigest(), uid, now, now + SESSION_TTL),
-                write=True)
+        token = self.seal({"uid": uid, "sid": secrets.token_urlsafe(16), "exp": time.time() + SESSION_TTL}, "session")
         return token, self.email_of(uid)
 
-    def session_user(self, token: str | None) -> str | None:
-        if not token:
+    def session_user(self, token: str | None, account: str | None = None) -> str | None:
+        s = self.unseal(token, "session")
+        if not s or s.get("exp", 0) < time.time() or s.get("sid") in self.revoked:
             return None
-        row = self._q("SELECT user_id, expires FROM sessions WHERE token_hash=?",
-                      (hashlib.sha256(token.encode()).hexdigest(),), one=True)
-        return row[0] if row and row[1] > time.time() else None
+        if self._q("SELECT 1 FROM users WHERE id=? AND active=1", (s["uid"],), one=True):
+            return s["uid"]
+        return self.restore(account, uid=s["uid"])          # host wiped its disk: bring the account back
 
     def logout(self, token: str | None) -> None:
-        if token:
-            self._q("DELETE FROM sessions WHERE token_hash=?", (hashlib.sha256(token.encode()).hexdigest(),), write=True)
+        s = self.unseal(token, "session")
+        if s:
+            with self._lock:
+                self.revoked.add(s["sid"])
 
     def email_of(self, uid: str) -> str:
         row = self._q("SELECT email_enc FROM users WHERE id=?", (uid,), one=True)

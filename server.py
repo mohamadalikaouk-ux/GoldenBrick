@@ -45,6 +45,7 @@ HERE = Path(__file__).parent
 INDEX = HERE / "web" / "index.html"
 MAX_BODY = 40 * 1024 * 1024
 SESSION_COOKIE = "gb_session"
+ACCOUNT_COOKIE = "gb_account"                # the user's account, sealed with the server key (survives host wipes)
 STORE = auth.Store.from_env()                # encrypted accounts + estimates (see goldenbrick/auth.py)
 AUTH_RATE: dict[str, list[float]] = {}
 AUTH_LIMIT = 20                              # sign-in / sign-up attempts per IP per minute
@@ -167,7 +168,7 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     # ------------------------------------------------------------ helpers
-    def _token(self) -> str | None:
+    def _cookie_value(self, name: str) -> str | None:
         raw = self.headers.get("Cookie")
         if not raw:
             return None
@@ -175,18 +176,29 @@ class Handler(BaseHTTPRequestHandler):
             c = http.cookies.SimpleCookie(raw)
         except http.cookies.CookieError:
             return None
-        return c[SESSION_COOKIE].value if SESSION_COOKIE in c else None
+        return c[name].value if name in c else None
+
+    def _token(self) -> str | None:
+        return self._cookie_value(SESSION_COOKIE)
+
+    def _account(self) -> str | None:
+        return self._cookie_value(ACCOUNT_COOKIE)
 
     def _owner(self) -> str | None:
         """The signed-in user's id, from a valid, unexpired session token (None if not signed in)."""
-        return STORE.session_user(self._token())
+        return STORE.session_user(self._token(), self._account())
 
-    def _set_session(self, token: str | None) -> None:
+    def _add_cookie(self, name: str, value: str, max_age: int) -> None:
         secure = "; Secure" if os.environ.get("TRUST_PROXY") == "1" and self.headers.get("X-Forwarded-Proto") == "https" else ""
+        self._cookies = getattr(self, "_cookies", []) + [f"{name}={value}; Path=/; HttpOnly; SameSite=Strict; Max-Age={max_age}{secure}"]
+
+    def _set_session(self, token: str | None, uid: str | None = None) -> None:
         if token:
-            self._cookie = f"{SESSION_COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={auth.SESSION_TTL}{secure}"
+            self._add_cookie(SESSION_COOKIE, token, auth.SESSION_TTL)
+            if uid:                                     # the account itself, sealed, kept by the browser for a year
+                self._add_cookie(ACCOUNT_COOKIE, STORE.account_cookie(uid), 365 * 24 * 3600)
         else:
-            self._cookie = f"{SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0{secure}"
+            self._add_cookie(SESSION_COOKIE, "", 0)     # sign-out ends the session; the account stays remembered
 
     def _send(self, code: int, body: bytes, ctype: str, extra: dict | None = None, csp: str = CSP_PAGE):
         self.send_response(code)
@@ -199,8 +211,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Security-Policy", csp)
         for k, v in (extra or {}).items():
             self.send_header(k, v)
-        if getattr(self, "_cookie", None):
-            self.send_header("Set-Cookie", self._cookie)
+        for ck in getattr(self, "_cookies", []):
+            self.send_header("Set-Cookie", ck)
         self.end_headers()
         self.wfile.write(body)
 
@@ -277,7 +289,7 @@ class Handler(BaseHTTPRequestHandler):
             ctype = "image/png" if parts[2].endswith(".png") else "image/svg+xml"
             return self._send(200, (HERE / "web" / "agents" / parts[2]).read_bytes(), ctype, csp=CSP_DOC)
         if parts == ["healthz"]:                                   # for the cloud host's health check
-            return self._json(200, {"ok": True})
+            return self._json(200, {"ok": True, "accounts_persist": STORE.key_configured})
         if parts == ["manifest.webmanifest"]:
             return self._send(200, (HERE / "web" / "manifest.webmanifest").read_bytes(), "application/manifest+json")
         if parts == ["icon.svg"]:
@@ -369,12 +381,12 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             if action == "signup":
-                return self._json(200, STORE.signup(body.get("email"), body.get("password")))
+                return self._json(200, STORE.signup(body.get("email"), body.get("password"), self._account()))
             if action == "login":
-                return self._json(200, {"login_id": STORE.login(body.get("email"), body.get("password"))})
+                return self._json(200, {"login_id": STORE.login(body.get("email"), body.get("password"), self._account())})
             done = STORE.finish_setup if action == "setup-verify" else STORE.finish_login
             token, email = done(body.get("id"), body.get("code"))
-            self._set_session(token)
+            self._set_session(token, STORE.session_user(token))
             return self._json(200, {"email": email})
         except auth.AuthError as e:
             return self._json(400, {"error": str(e)})
