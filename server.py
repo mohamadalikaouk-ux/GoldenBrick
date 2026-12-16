@@ -58,8 +58,6 @@ RATE: dict[str, list[float]] = {}
 LOCK = threading.Lock()
 # public demo protection: a daily cap on AI spend and on simultaneous analyses (0 = no cap, e.g. on your laptop)
 MAX_DAILY_USD = float(os.environ.get("MAX_DAILY_USD", "0") or 0)
-DEMO_MODE = os.environ.get("DEMO_MODE") == "1"   # demo link: skip sign-in, every visitor is a guest (the daily AI budget still applies)
-DEMO_UID = "demo-guest"
 MAX_RUNNING = int(os.environ.get("MAX_RUNNING", "4") or 4)
 SPEND = {"day": "", "usd": 0.0}
 
@@ -188,7 +186,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _owner(self) -> str | None:
         """The signed-in user's id, from a valid, unexpired session token (None if not signed in)."""
-        return STORE.session_user(self._token(), self._account()) or (DEMO_UID if DEMO_MODE else None)
+        return STORE.session_user(self._token(), self._account())
 
     def _add_cookie(self, name: str, value: str, max_age: int) -> None:
         secure = "; Secure" if os.environ.get("TRUST_PROXY") == "1" and self.headers.get("X-Forwarded-Proto") == "https" else ""
@@ -281,7 +279,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, (HERE / "web" / "subscribe.html").read_bytes(), "text/html; charset=utf-8")
         if parts == ["api", "auth", "me"]:
             uid = self._owner()
-            return self._json(200, {"email": STORE.email_of(uid) or "Guest (demo)"}) if uid else self._json(401, {"error": "Please sign in."})
+            return self._json(200, {"email": STORE.email_of(uid)}) if uid else self._json(401, {"error": "Please sign in."})
         if parts == ["api", "history"]:
             uid = self._owner()
             if not uid:
