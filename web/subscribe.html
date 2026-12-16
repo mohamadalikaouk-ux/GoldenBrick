@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GoldenBrick Executive · Subscribe</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<style>
+:root{--bg:#0c0d11;--panel:#14161c;--panel2:#1a1d25;--ink:#efe8d8;--muted:#a39f94;--line:#2a2c33;--gold:#c9a24b;--gold-ink:#1a1408;--bad:#ff8a8a;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at 50% -10%,#1d1a10,#0c0d11 55%) fixed;color:var(--ink);font:15px/1.5 system-ui,"Segoe UI",Roboto,sans-serif;min-height:100vh}
+.serif,h1,h2{font-family:"Cormorant Garamond",Georgia,"Times New Roman",serif;font-weight:500}
+a{color:var(--gold)}
+header{max-width:1100px;margin:0 auto;padding:20px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+.logo{font-size:26px;letter-spacing:.03em}.logo span{color:var(--gold)}
+main{max-width:1100px;margin:0 auto;padding:8px 16px 56px;display:grid;grid-template-columns:1fr 1fr;gap:28px}
+@media(max-width:860px){main{grid-template-columns:1fr}}
+.eyebrow{font-size:12px;letter-spacing:.24em;color:var(--gold);text-transform:uppercase}
+h1{font-size:44px;line-height:1.05;margin:10px 0 8px}
+.price{display:flex;align-items:baseline;gap:8px;margin:16px 0 6px}
+.price b{font-family:Georgia,serif;font-size:54px;font-weight:500}.price span{color:var(--muted)}
+.toggle{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;margin:6px 0 22px;flex-wrap:wrap}
+.toggle button{border:0;background:none;color:var(--muted);padding:9px 16px;border-radius:999px;font:inherit;cursor:pointer;min-height:40px}
+.toggle button[aria-pressed=true]{background:var(--gold);color:var(--gold-ink);font-weight:600}
+ul.feat{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+ul.feat li{padding-left:28px;position:relative;color:#e4dccb}
+ul.feat li::before{content:"";position:absolute;left:2px;top:7px;width:12px;height:7px;border-left:2px solid var(--gold);border-bottom:2px solid var(--gold);transform:rotate(-45deg)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 30px 80px rgba(0,0,0,.45);align-self:start}
+.demo{background:#2a2314;border:1px solid #5a4a22;color:#f1d98c;border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:16px}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:6px}
+@media(max-width:420px){.tabs{grid-template-columns:repeat(2,1fr)}}
+.tabs button{background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:12px;padding:10px 6px;font:inherit;font-size:13px;cursor:pointer;min-height:48px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.tabs button svg{width:22px;height:22px}
+.tabs button[aria-selected=true]{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset;color:var(--gold)}
+label{display:block;font-size:12px;letter-spacing:.08em;color:var(--muted);margin:14px 0 6px;text-transform:uppercase}
+input{width:100%;padding:13px 14px;border-radius:10px;border:1px solid var(--line);background:#0c0d11;color:var(--ink);font:inherit;font-size:16px}
+input:focus{outline:2px solid var(--gold);border-color:transparent}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.brand{float:right;color:var(--gold);letter-spacing:.1em;font-size:12px}
+.link{background:none;border:0;color:var(--gold);text-decoration:underline;cursor:pointer;font:inherit;font-size:13px;padding:8px 0;min-height:40px}
+.pay{display:block;width:100%;margin-top:16px;padding:15px;border:0;border-radius:12px;background:var(--gold);color:var(--gold-ink);font:inherit;font-weight:700;font-size:16px;cursor:pointer;min-height:50px;text-align:center;text-decoration:none}
+.pay.dark{background:#000;color:#fff;border:1px solid #444}
+.pay:disabled{opacity:.7;cursor:wait}
+.err{color:var(--bad);font-size:13px;margin-top:8px;min-height:18px}
+.sum{display:flex;justify-content:space-between;border-top:1px solid var(--line);margin-top:18px;padding-top:14px;color:var(--muted)}
+.sum b{color:var(--ink)}
+.secure{display:flex;gap:8px;align-items:center;justify-content:center;color:var(--muted);font-size:12px;margin-top:12px}
+.bank{background:var(--panel2);border:1px dashed var(--line);border-radius:10px;padding:14px;font-family:ui-monospace,Consolas,monospace;font-size:13px;line-height:1.8;word-break:break-word}
+.done{text-align:center;padding:24px 6px}.done h2{font-size:34px;margin:0 0 8px;color:var(--gold)}
+.seal{width:64px;height:64px;border-radius:50%;border:2px solid var(--gold);margin:0 auto 14px;display:flex;align-items:center;justify-content:center}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo serif">GoldenBrick Guild<span>.</span></div>
+  <a href="/">Back to the app</a>
+</header>
+<main>
+  <section>
+    <div class="eyebrow">Aurora · Executive plan</div>
+    <h1>GoldenBrick Executive</h1>
+    <p style="color:var(--muted);margin:0">The estimating team for engineering firms that cannot afford slow or wrong take-offs.</p>
+    <div class="price"><b id="amt">$800</b><span id="per">/ month</span></div>
+    <div class="toggle" role="group" aria-label="Billing period">
+      <button type="button" id="bm" aria-pressed="true">Monthly</button>
+      <button type="button" id="by" aria-pressed="false">Annual · 2 months free</button>
+    </div>
+    <ul class="feat">
+      <li>The Guild: a team of AI agents that plans, calculates, checks and prices every project</li>
+      <li>Detailed take-offs and concept estimates, with Lebanese location rules built in</li>
+      <li>Reads drawings and PDFs, and screens every file before the AI sees it</li>
+      <li>Priced bill of quantities, exported as HTML, CSV or Markdown</li>
+      <li>3D concept view generated from the same numbers as the estimate</li>
+      <li>Goldie, your voice and text assistant</li>
+      <li>Supplier requests are never sent without your approval</li>
+      <li>Encrypted project history</li>
+      <li>Aurora concierge: we calibrate the price list to your own suppliers</li>
+    </ul>
+  </section>
+  <section class="card" aria-label="Checkout">
+    <div id="co">
+      <div class="demo"><b>Demo checkout.</b> Nothing is charged and nothing you type leaves this page. Please don’t enter a real card.</div>
+      <div class="tabs" role="tablist" aria-label="Payment method">
+        <button type="button" role="tab" aria-selected="true" data-t="card"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6 15h4"/></svg>Card</button>
+        <button type="button" role="tab" aria-selected="false" data-t="apple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>Apple Pay</button>
+        <button type="button" role="tab" aria-selected="false" data-t="google"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M20 12.2c0 4.6-3.3 7.8-8 7.8a8 8 0 1 1 5.4-13.9"/><path d="M12 12h8"/></svg>Google Pay</button>
+        <button type="button" role="tab" aria-selected="false" data-t="bank"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 9.5 12 4l9 5.5M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/></svg>Bank</button>
+      </div>
+      <div id="p-card" role="tabpanel">
+        <form id="f" autocomplete="off" novalidate>
+          <label for="em">Email</label><input id="em" type="email" inputmode="email" placeholder="you@company.com">
+          <label for="nm">Name on card</label><input id="nm" type="text" placeholder="Full name">
+          <label for="cn">Card number <span class="brand" id="br"></span></label><input id="cn" type="text" inputmode="numeric" placeholder="1234 1234 1234 1234" maxlength="23">
+          <div class="row">
+            <div><label for="ex">Expiry</label><input id="ex" type="text" inputmode="numeric" placeholder="MM / YY" maxlength="7"></div>
+            <div><label for="cv">CVC</label><input id="cv" type="text" inputmode="numeric" placeholder="123" maxlength="4"></div>
+          </div>
+          <button type="button" class="link" id="fill">Fill with a test card</button>
+          <div class="err" id="er" role="alert"></div>
+          <button class="pay" type="submit" id="pb">Subscribe · $800.00 / month</button>
+        </form>
+      </div>
+      <div id="p-apple" role="tabpanel" hidden><p style="color:var(--muted)">Confirm with Face ID or Touch ID on your iPhone or Mac.</p><button type="button" class="pay dark" data-w="1">Pay with Apple Pay</button></div>
+      <div id="p-google" role="tabpanel" hidden><p style="color:var(--muted)">Pay with a card saved in your Google account.</p><button type="button" class="pay dark" data-w="1">Pay with Google Pay</button></div>
+      <div id="p-bank" role="tabpanel" hidden>
+        <p style="color:var(--muted)">Send a transfer and we activate your plan within one business day.</p>
+        <div class="bank">Beneficiary: Aurora (demo)<br>IBAN: LB00 0000 0000 0000 0000 0000 0000<br>Reference: GB-EXEC-0001</div>
+        <button type="button" class="pay" data-w="1">I have sent the transfer</button>
+      </div>
+      <div class="sum"><span>Due today</span><b id="tot">$800.00</b></div>
+      <div class="secure"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Encrypted checkout · cancel any time</div>
+    </div>
+    <div class="done" id="ok" role="status" hidden>
+      <div class="seal"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#c9a24b" stroke-width="2" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div>
+      <h2>Welcome to Executive</h2>
+      <p>Your subscription is confirmed.</p>
+      <p style="color:var(--muted);font-size:13px">This was a demo. Nothing was charged and no card details were sent or stored.</p>
+      <a class="pay" href="/">Open GoldenBrick</a>
+    </div>
+  </section>
+</main>
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i)};
+  function setPlan(y){$("amt").textContent=y?"$8,000":"$800";$("per").textContent=y?"/ year":"/ month";
+    var t=y?"$8,000.00":"$800.00";$("tot").textContent=t;$("pb").textContent="Subscribe · "+t+(y?" / year":" / month");
+    $("bm").setAttribute("aria-pressed",String(!y));$("by").setAttribute("aria-pressed",String(y))}
+  $("bm").onclick=function(){setPlan(false)};$("by").onclick=function(){setPlan(true)};
+  document.querySelectorAll(".tabs button").forEach(function(b){b.onclick=function(){
+    document.querySelectorAll(".tabs button").forEach(function(x){x.setAttribute("aria-selected",String(x===b))});
+    ["card","apple","google","bank"].forEach(function(k){$("p-"+k).hidden=(k!==b.dataset.t)})}});
+  function brand(d){return /^4/.test(d)?"VISA":/^(5[1-5]|2[2-7])/.test(d)?"MASTERCARD":/^3[47]/.test(d)?"AMEX":""}
+  $("cn").oninput=function(){var d=this.value.replace(/\D/g,"").slice(0,19);$("br").textContent=brand(d);
+    this.value=d.replace(/(\d{4})(?=\d)/g,"$1 ")};
+  $("ex").oninput=function(){var d=this.value.replace(/\D/g,"").slice(0,4);this.value=d.length>2?d.slice(0,2)+" / "+d.slice(2):d};
+  $("cv").oninput=function(){this.value=this.value.replace(/\D/g,"").slice(0,4)};
+  $("fill").onclick=function(){$("em").value="demo@aurora.lb";$("nm").value="Demo Client";$("cn").value="4242 4242 4242 4242";$("br").textContent="VISA";$("ex").value="12 / 30";$("cv").value="123";$("er").textContent=""};
+  function done(btn){if(btn){btn.disabled=true;btn.textContent="Processing…"}
+    setTimeout(function(){["em","nm","cn","ex","cv"].forEach(function(i){$(i).value=""});$("co").hidden=true;$("ok").hidden=false;$("ok").scrollIntoView({block:"center"})},1400)}
+  $("f").onsubmit=function(e){e.preventDefault();
+    var n=$("cn").value.replace(/\D/g,""),ex=$("ex").value.replace(/\D/g,""),m=+ex.slice(0,2);
+    if(!/^\S+@\S+\.\S+$/.test($("em").value)){$("er").textContent="Enter a valid email address.";return}
+    if(!$("nm").value.trim()){$("er").textContent="Enter the name on the card.";return}
+    if(n.length<13){$("er").textContent="Enter the full card number.";return}
+    if(ex.length<4||m<1||m>12){$("er").textContent="Enter the expiry as MM / YY.";return}
+    if($("cv").value.length<3){$("er").textContent="Enter the 3 or 4 digit security code.";return}
+    $("er").textContent="";done($("pb"))};
+  document.querySelectorAll("[data-w]").forEach(function(b){b.onclick=function(){done(b)}});
+})();
+</script>
+</body>
+</html>
