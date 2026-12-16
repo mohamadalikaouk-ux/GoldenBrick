@@ -125,6 +125,7 @@
     set("pquality", f.quality);
     if (f.notes) document.getElementById("brief").value = f.notes;
     add("sys", "✓ Details copied into the estimate form below.");
+    if (window.showView) window.showView("new");
     document.getElementById("ptype").scrollIntoView({behavior: "smooth", block: "center"});
     if (run) setTimeout(() => document.getElementById("run").click(), 400);
   }
