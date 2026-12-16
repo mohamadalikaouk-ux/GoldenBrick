@@ -24,8 +24,46 @@ header{padding:20px 24px 8px;max-width:1240px;margin:0 auto;display:flex;align-i
 .tag{color:var(--muted)}
 .logo,h1,h2{font-family:"Cormorant Garamond",Georgia,"Times New Roman",serif}
 .logo{font-weight:500;font-size:28px;letter-spacing:.03em}
-.sub{margin-left:auto;background:var(--accent);color:var(--accent-ink);text-decoration:none;font-weight:700;font-size:14px;padding:10px 16px;border-radius:999px;white-space:nowrap}
-.badge{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:3px 10px}
+.subbtn{background:var(--accent);color:var(--accent-ink);text-decoration:none;font-weight:700;font-size:14px;padding:10px 16px;border-radius:999px;white-space:nowrap}
+.exec{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:3px 10px}
+/* control panel */
+header{max-width:1320px!important;padding:16px 24px!important;align-items:center!important;border-bottom:1px solid var(--line)}
+.hspace{flex:1}
+.shell{max-width:1320px;margin:0 auto;padding:20px 24px 48px;display:grid;grid-template-columns:230px minmax(0,1fr);gap:24px;align-items:start}
+.side{position:sticky;top:16px;display:flex;flex-direction:column;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px}
+.side .navlbl{font-size:11px;letter-spacing:.2em;color:var(--muted);padding:8px 12px 4px}
+.nav{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;color:var(--ink);font:inherit;font-size:14.5px;text-align:left;padding:11px 12px;border-radius:10px;cursor:pointer;text-decoration:none;min-height:44px}
+.nav svg{flex:0 0 18px;width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.nav:hover{background:var(--accent-soft)}
+.nav[aria-current=page]{background:var(--accent-soft);color:var(--accent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent)}
+.nav .dot{margin-left:auto;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.side hr{border:0;border-top:1px solid var(--line);margin:6px 4px}
+main.views{display:block!important;max-width:none!important;padding:0!important;margin:0!important;min-width:0}
+.view[hidden]{display:none!important}
+.vhead{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 14px}
+.vhead h1{font-size:30px;font-weight:500;margin:0;line-height:1.1}
+.vhead p{margin:4px 0 0;color:var(--muted);font-size:14px}
+#v-activity .feed{max-height:65vh}
+#gd{max-width:none!important;margin:0!important;padding:0!important}
+.node{opacity:.85!important}
+@media (max-width:1023px){
+  .shell{grid-template-columns:1fr;padding:12px 16px 40px;gap:14px}
+  .side{position:sticky;top:0;z-index:20;flex-direction:row;overflow-x:auto;border-radius:12px;padding:6px;gap:4px;scrollbar-width:none}
+  .side::-webkit-scrollbar{display:none}
+  .side .navlbl,.side hr{display:none}
+  .nav{width:auto;white-space:nowrap;flex:0 0 auto;padding:10px 12px;font-size:14px}
+  .tag{display:none}
+  header{padding:12px 16px!important}
+}
+@media (max-width:560px){
+  .logo{font-size:22px!important}
+  .vhead h1{font-size:24px}
+  .form{grid-template-columns:1fr!important}
+  .card{padding:14px!important}
+  #au-bar .who{display:none}
+  .subbtn{display:none}
+  .exec{display:none}
+}
 main{max-width:1240px;margin:0 auto;padding:8px 24px 48px;display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:20px}
 @media (max-width:900px){ main{grid-template-columns:1fr} }
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
@@ -113,12 +151,29 @@ input[type=text]{width:100%;border:1px solid var(--line);border-radius:8px;paddi
 <body>
 <header>
   <div class="logo">GoldenBrick Guild<span>.</span></div>
-  <div class="badge">Executive</div>
-  <div class="tag">A team of AI agents for preliminary civil-engineering estimates in Lebanon</div>
-  <a class="sub" href="/subscribe">Subscribe · $800/mo</a>
+  <div class="exec">Executive</div>
+  <div class="tag">AI estimating for civil engineers in Lebanon</div>
+  <div class="hspace"></div>
+  <a class="subbtn" href="/subscribe">Subscribe · $800/mo</a>
 </header>
 
-<main>
+<div class="shell">
+<nav class="side" aria-label="Control panel">
+  <div class="navlbl">WORKSPACE</div>
+  <button type="button" class="nav" data-v="new" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New estimate</button>
+  <button type="button" class="nav" data-v="goldie"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Goldie assistant</button>
+  <button type="button" class="nav" data-v="results"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3"/></svg>Results<span class="dot" id="resdot" hidden></span></button>
+  <button type="button" class="nav" data-v="team"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M15 14.5c3 0 6 2 6 5.5"/></svg>Agent team</button>
+  <button type="button" class="nav" data-v="activity"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>Live activity</button>
+  <hr>
+  <div class="navlbl">ACCOUNT</div>
+  <button type="button" class="nav" id="nav-hist"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>My estimates</button>
+  <a class="nav" href="/subscribe"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/></svg>Plan &amp; billing</a>
+</nav>
+
+<main class="views">
+  <div class="view" id="v-new">
+  <div class="vhead"><div><h1>New estimate</h1><p>Describe the project, add drawings if you have them, and let the agent team work.</p></div></div>
   <section class="card">
     <h2>1 · What do you want to build?</h2>
     <div class="form">
@@ -156,22 +211,36 @@ input[type=text]{width:100%;border:1px solid var(--line);border-radius:8px;paddi
     </div>
     <p class="note">Every file is checked before the AI reads it. Only construction drawings and site documents are accepted.</p>
 
-    <details>
-      <summary>Agent activity</summary>
-      <div class="feed" id="feed"><div class="result">Nothing yet.</div></div>
-    </details>
   </section>
+  </div>
 
+  <div class="view" id="v-goldie" hidden>
+  <div class="vhead"><div><h1>Goldie assistant</h1><p>Talk or type. Goldie fills in the estimate form for you.</p></div>
+    <button type="button" class="btn ghost" data-go="new">Open the form</button></div>
+  <div id="gd-slot"></div>
+  </div>
+
+  <div class="view" id="v-results" hidden>
+  <div class="vhead"><div><h1>Results</h1><p>Your priced bill of quantities, budget check and 3D concept.</p></div></div>
   <section class="card" id="out">
     <div class="empty" id="empty">Your bill of quantities will appear here.</div>
     <div id="result" hidden></div>
   </section>
-</main>
+  </div>
 
-<section class="hq">
+  <div class="view" id="v-activity" hidden>
+  <div class="vhead"><div><h1>Live activity</h1><p>Every step the agents take, as it happens.</p></div></div>
+  <section class="card">
+    <div class="feed" id="feed"><div class="result">Nothing yet.</div></div>
+  </section>
+  </div>
+
+<div class="view" id="v-team" hidden>
+<div class="vhead"><div><h1>Agent team</h1><p>The organization behind your estimate.</p></div></div>
+<section class="hq" style="max-width:none;margin:0;padding:0">
   <div class="card">
     <div style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap">
-      <h2 style="margin:0">GoldenBrick Guild headquarters · the organization behind your estimate</h2>
+      <h2 style="margin:0">GoldenBrick Guild headquarters</h2>
       <button type="button" class="btn" id="opengraph" style="background:#d4a72c;color:#1a1408;border:0">◉ Agent graph</button>
     </div>
     <div id="hq"><div class="note">Loading the team…</div></div>
@@ -179,6 +248,9 @@ input[type=text]{width:100%;border:1px solid var(--line);border-radius:8px;paddi
       and "not needed" means ATLAS decided it was unnecessary. Agent names are interface identities, not people.</p>
   </div>
 </section>
+</div>
+</main>
+</div>
 
 <script src="/static/three.min.js"></script>
 <script src="/static/viewer3d.js"></script>
@@ -287,7 +359,7 @@ function feedLine(ev){
   } else if (ev.kind === "result") {
     text = "  " + text.split("\n")[0];
   }
-  const who = ev.agent ? `<b class="ag" style="color:${COLORS[ev.agent] || "inherit"}">${esc(human(ev.agent))}</b> ` : "";
+  const who = ev.agent ? `<b class="ag" style="color:${COLORS[ev.agent] ? `color-mix(in srgb, ${COLORS[ev.agent]} 45%, #f1eadb)` : "inherit"}">${esc(human(ev.agent))}</b> ` : "";
   return `<div class="${ev.kind}">${who}${esc(human(text))}</div>`;
 }
 
@@ -487,6 +559,34 @@ function renderBoq(j){
     const j2 = await r.json(); $("rfqout").textContent = j2.result || j2.error;
   };
 }
+</script>
+<script>
+(function(){
+  var views = {new:"v-new", goldie:"v-goldie", results:"v-results", team:"v-team", activity:"v-activity"};
+  function showView(v){
+    if(!views[v]) v = "new";
+    Object.keys(views).forEach(function(k){ document.getElementById(views[k]).hidden = (k !== v); });
+    document.querySelectorAll(".nav[data-v]").forEach(function(b){
+      if(b.dataset.v === v){ b.setAttribute("aria-current","page"); b.scrollIntoView({block:"nearest",inline:"nearest"}); }
+      else b.removeAttribute("aria-current"); });
+    if(v === "results") document.getElementById("resdot").hidden = true;
+    try{ history.replaceState(null, "", "#" + v); }catch(e){}
+    window.scrollTo({top:0});
+  }
+  window.showView = showView;
+  document.querySelectorAll(".nav[data-v],[data-go]").forEach(function(b){
+    b.addEventListener("click", function(){ showView(b.dataset.v || b.dataset.go); }); });
+  document.getElementById("nav-hist").addEventListener("click", function(){ var h=document.getElementById("au-h"); if(h) h.click(); });
+  document.getElementById("run").addEventListener("click", function(){ setTimeout(function(){ showView("results"); }, 50); });
+  new MutationObserver(function(){ if(document.getElementById("v-results").hidden) document.getElementById("resdot").hidden = false; })
+    .observe(document.getElementById("result"), {childList:true});
+  (function placeGoldie(n){ var g=document.getElementById("gd");
+    if(g){ document.getElementById("gd-slot").appendChild(g); return; }
+    if(n < 40) setTimeout(function(){ placeGoldie(n+1); }, 100); })(0);
+  var start = (location.hash || "").slice(1);
+  if(start === "graph") start = "team";
+  showView(views[start] ? start : "new");
+})();
 </script>
 </body>
 </html>
