@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GoldenBrick Guild - AI organization for civil estimates</title>
+<meta name="description" content="GoldenBrick Guild: a team of AI agents that turns a simple project brief into materials, quantities, prices and a 3D concept.">
+<meta name="theme-color" content="#0f141d">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon.svg">
+<style>
+:root{
+  --bg:#0c0d11; --panel:#14161c; --ink:#efe8d8; --muted:#a39f94; --line:#2a2c33;
+  --accent:#c9a24b; --accent-ink:#1a1408; --accent-soft:#2a2314;
+  --warn-bg:#3a2f12; --warn-ink:#f3d37a; --bad:#ff8a8a; --ok:#5fd39a; --code:#1c1f27;
+  color-scheme: dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at 50% -10%,#1d1a10,var(--bg) 55%) fixed;color:var(--ink);font:15px/1.5 system-ui,"Segoe UI",Roboto,sans-serif}
+header{padding:20px 24px 8px;max-width:1240px;margin:0 auto;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.logo{font-weight:800;font-size:22px;letter-spacing:-.02em}
+.logo span{color:var(--accent)}
+.tag{color:var(--muted)}
+.logo,h1,h2{font-family:"Cormorant Garamond",Georgia,"Times New Roman",serif}
+.logo{font-weight:500;font-size:28px;letter-spacing:.03em}
+.sub{margin-left:auto;background:var(--accent);color:var(--accent-ink);text-decoration:none;font-weight:700;font-size:14px;padding:10px 16px;border-radius:999px;white-space:nowrap}
+.badge{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:3px 10px}
+main{max-width:1240px;margin:0 auto;padding:8px 24px 48px;display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:20px}
+@media (max-width:900px){ main{grid-template-columns:1fr} }
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 10px}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin-bottom:12px}
+.form label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.form label:first-child{grid-column:1 / -1}
+.form select,.form input{border:1px solid var(--line);border-radius:8px;padding:9px 10px;font:inherit;background:var(--bg);color:var(--ink);margin:0;width:100%}
+.drawing{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:10px;margin:0 0 14px;background:#fbfaf7}
+.good{color:var(--ok)} .badc{color:var(--bad)}
+textarea{width:100%;min-height:90px;resize:vertical;border:1px solid var(--line);border-radius:8px;padding:10px 12px;
+  font:inherit;background:var(--bg);color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px}
+.chip{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:4px 10px;font-size:13px;cursor:pointer}
+.chip:hover{border-color:var(--accent);color:var(--accent)}
+.drop{border:2px dashed var(--line);border-radius:10px;padding:18px;text-align:center;color:var(--muted);cursor:pointer;transition:.15s}
+.drop.over{border-color:var(--accent);background:var(--accent-soft);color:var(--ink)}
+.files{list-style:none;padding:0;margin:10px 0 0;font-size:14px}
+.files li{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}
+.files button{border:0;background:none;color:var(--bad);cursor:pointer}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:8px;padding:11px 18px;
+  font:600 15px system-ui;cursor:pointer;background:var(--accent);color:var(--accent-ink);text-decoration:none}
+.btn:disabled{opacity:.5;cursor:wait}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.full{width:100%;margin-top:14px}
+.note{font-size:12.5px;color:var(--muted);margin-top:8px}
+.feed{max-height:260px;overflow:auto;font:12.5px/1.45 ui-monospace,Consolas,monospace;background:var(--code);border-radius:8px;padding:10px}
+.feed div{padding:2px 0;white-space:pre-wrap;word-break:break-word}
+.feed .tool{color:var(--accent)} .feed .error{color:var(--bad)} .feed .text{color:var(--ink)} .feed .result{color:var(--muted)}
+.feed .done{color:var(--ok)} .feed .skip{color:var(--warn-ink)} .feed .revision{color:var(--accent);font-weight:700} .feed .plan,.feed .info{color:var(--muted)}
+.empty{color:var(--muted);text-align:center;padding:40px 10px}
+.banner{padding:10px 12px;border-radius:8px;margin:0 0 12px}
+.banner.warn{background:var(--warn-bg);color:var(--warn-ink)}
+.banner.bad{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:0 0 14px}
+.stat{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.stat b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--muted)}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr.cat td{font-weight:700;color:var(--accent);padding-top:14px}
+tfoot td{font-weight:800;font-size:16px;border-top:2px solid var(--ink)}
+ul.list{margin:6px 0 0;padding-left:18px} ul.list li{margin:3px 0}
+.summary{white-space:pre-wrap;background:var(--bg);border-radius:8px;padding:10px 12px;margin:12px 0}
+details{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;font-weight:600}
+input[type=text]{width:100%;border:1px solid var(--line);border-radius:8px;padding:9px 10px;font:inherit;background:var(--bg);color:var(--ink);margin-top:8px}
+.flow{display:flex;flex-direction:column;align-items:center;gap:4px;margin:8px 0 14px}
+.flow .lvl{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.flow .arrow{color:var(--muted);line-height:1}
+.node{border:2px solid;border-radius:10px;padding:6px 14px;text-align:center;min-width:104px;opacity:.55}
+.node b{display:block}.node small{font-size:11px}
+.node.running{opacity:1;animation:pulse 1s infinite}.node.done{opacity:1;background:rgba(46,160,67,.15)}
+.node.failed{opacity:1;background:rgba(220,53,69,.18)}
+@keyframes pulse{50%{box-shadow:0 0 12px currentColor}}
+.feed .fetch{color:#0a7ea4}
+.hq{max-width:1240px;margin:0 auto 48px;padding:0 24px}
+.floor{display:grid;grid-template-columns:34px 44px minmax(150px,220px) 1fr auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.floor:last-child{border-bottom:0}
+.floor.sub{margin-left:22px;border-left:2px solid var(--line);padding-left:12px}
+.floor .fl{font-size:11px;color:var(--muted);text-align:center;border:1px solid var(--line);border-radius:6px;padding:2px 0}
+.av{width:40px;height:40px;border-radius:50%;color:#fff;display:grid;place-items:center;font-weight:800;font-size:13px;letter-spacing:.03em}
+.who b{font-size:15px} .who span{color:var(--muted);font-size:13px;margin-left:4px} .who small{display:block;color:var(--muted);font-size:11.5px}
+.what{font-size:13px;color:var(--muted)}
+.st{font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.st.running{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
+.st.done{color:var(--ok);border-color:var(--ok)} .st.failed{color:var(--bad);border-color:var(--bad)}
+.st.skipped,.st.warn{color:var(--warn-ink);border-color:var(--warn-ink);background:var(--warn-bg)}
+@media (max-width:760px){ .floor{grid-template-columns:30px 40px 1fr auto} .floor .what{display:none} }
+.feed b.ag{font-weight:700}
+.badge{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;margin-left:6px;vertical-align:1px}
+.badge.ok{color:var(--ok);border:1px solid var(--ok)} .badge.no{color:var(--warn-ink);border:1px solid var(--warn-ink);background:var(--warn-bg)}
+.advice{margin:6px 0 0;padding:0;list-style:none} .advice li{padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.advice small{display:block;color:var(--muted)}
+.checks{font-size:13px;margin:6px 0 0;padding:0;list-style:none} .checks li{padding:2px 0}
+.engine{width:auto;margin:0;border:1px solid var(--line);border-radius:8px;padding:9px 10px;font:inherit;background:var(--bg);color:var(--ink)}
+.spinner{width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">GoldenBrick Guild<span>.</span></div>
+  <div class="badge">Executive</div>
+  <div class="tag">A team of AI agents for preliminary civil-engineering estimates in Lebanon</div>
+  <a class="sub" href="/subscribe">Subscribe · $800/mo</a>
+</header>
+
+<main>
+  <section class="card">
+    <h2>1 · What do you want to build?</h2>
+    <div class="form">
+      <label>Project type
+        <select id="ptype">
+          <option value="">Choose…</option>
+          <optgroup label="One room / space"><option>Bedroom</option><option>Living room</option><option>Kitchen</option>
+            <option>Bathroom</option><option>Office room</option><option>Small shop</option></optgroup>
+          <optgroup label="Whole building"><option>Family house</option><option>Apartment</option><option>Apartment building</option>
+            <option>Office building</option><option>Restaurant / cafe</option><option>Clinic</option><option>School</option>
+            <option>Warehouse</option><option>Garden shed</option></optgroup>
+        </select></label>
+      <label>Space (m²)<input type="number" id="parea" min="1" step="any" placeholder="e.g. 20"></label>
+      <label>Budget (USD)<input type="number" id="pbudget" min="0" step="any" placeholder="e.g. 15000"></label>
+      <label>Location<input type="text" id="ploc" placeholder="e.g. Byblos"></label>
+      <label>Quality
+        <select id="pquality"><option value="economy">Economy</option><option value="standard" selected>Standard</option>
+          <option value="premium">Premium</option></select></label>
+    </div>
+    <textarea id="brief" placeholder="Anything else? (optional) e.g. sea view, sloped land, stone facade… or paste a detailed brief with dimensions (9 footings 1.5x1.5x0.5 m, slab 12x12 m 18 cm…)"></textarea>
+    <div class="chips" id="examples"></div>
+
+    <h2>2 · Drawings (optional)</h2>
+    <div class="drop" id="drop">Drop plans, sections or site photos here, or click to choose<br>
+      <small>JPG · PNG · WEBP · PDF &nbsp;|&nbsp; max 5 MB per image, 30 MB per PDF</small></div>
+    <input type="file" id="picker" accept=".jpg,.jpeg,.png,.webp,.pdf" multiple hidden>
+    <ul class="files" id="files"></ul>
+
+    <div class="row" style="margin-top:14px">
+      <button class="btn" id="run" style="flex:1">Analyse my project</button>
+      <select id="engine" class="engine" title="Which engine to use" aria-label="Engine">
+        <option value="org" selected>AI organization (multi-agent)</option>
+        <option value="single">Single agent (faster, cheaper)</option>
+      </select>
+    </div>
+    <p class="note">Every file is checked before the AI reads it. Only construction drawings and site documents are accepted.</p>
+
+    <details>
+      <summary>Agent activity</summary>
+      <div class="feed" id="feed"><div class="result">Nothing yet.</div></div>
+    </details>
+  </section>
+
+  <section class="card" id="out">
+    <div class="empty" id="empty">Your bill of quantities will appear here.</div>
+    <div id="result" hidden></div>
+  </section>
+</main>
+
+<section class="hq">
+  <div class="card">
+    <div style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap">
+      <h2 style="margin:0">GoldenBrick Guild headquarters · the organization behind your estimate</h2>
+      <button type="button" class="btn" id="opengraph" style="background:#d4a72c;color:#1a1408;border:0">◉ Agent graph</button>
+    </div>
+    <div id="hq"><div class="note">Loading the team…</div></div>
+    <p class="note">Statuses show real execution only: an agent is "working" or "done" only if it actually ran for your request,
+      and "not needed" means ATLAS decided it was unnecessary. Agent names are interface identities, not people.</p>
+  </div>
+</section>
+
+<script src="/static/three.min.js"></script>
+<script src="/static/viewer3d.js"></script>
+<script src="/static/graph.js"></script>
+<script src="/static/qrcode.min.js"></script>
+<script src="/static/auth.js"></script>
+<script src="/static/chat.js"></script>
+<script>
+const EXAMPLES = [
+  ["Bedroom, $5k", null, {ptype:"Bedroom", parea:16, pbudget:5000, ploc:"Beirut", pquality:"standard"}],
+  ["Luxury bathroom", null, {ptype:"Bathroom", parea:6, pbudget:3000, ploc:"Jounieh", pquality:"premium"}],
+  ["Villa (detailed)", "Villa ground floor, all C25: 9 footings 1.5x1.5x0.5 m; 9 columns 30x30 cm, 3 m high; beams 25x50 cm total 48 m; slab 12x12 m, 18 cm."],
+  ["Family house, Haret Hreik", "120 m2 Family house. Location: Haret Hreik / Rawda. Context: Suburban, private garden, family privacy, quiet surroundings."],
+  ["Warehouse, Bekaa", "800 m2 Warehouse. Location: Bekaa Valley. Context: Flat land, high clear height, wide open span, minimal columns."],
+  ["Restaurant, Byblos", "500 m2 Restaurant. Location: Byblos (North). Context: Coastal, traditional Lebanese architecture, courtyard dining."],
+  ["Boundary wall", "Boundary wall, 45 m long and 2.2 m high, built with 20 cm hollow blocks, sitting on a C20 strip footing 0.6 m wide and 0.4 m deep along its full length."],
+];
+const ACCEPT = [".jpg",".jpeg",".png",".webp",".pdf"];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money = v => v == null ? "-" : "$" + Number(v).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+const qty = v => Number(v).toLocaleString(undefined,{maximumFractionDigits:2});
+let files = [], jobId = null;
+
+const FORM_IDS = ["ptype","parea","pbudget","ploc"];
+EXAMPLES.forEach(([label, text, form]) => {
+  const b = document.createElement("button");
+  b.className = "chip"; b.textContent = label;
+  b.onclick = () => {
+    FORM_IDS.forEach(id => $(id).value = ""); $("pquality").value = "standard";
+    if (form) Object.entries(form).forEach(([k, v]) => $(k).value = v);
+    $("brief").value = text || "";
+  };
+  $("examples").appendChild(b);
+});
+function composeBrief(){
+  const type = $("ptype").value, area = $("parea").value, budget = $("pbudget").value, loc = $("ploc").value.trim();
+  const parts = [];
+  if (type) parts.push(type);
+  if (area) parts.push(`${area} m2`);
+  if (loc) parts.push(`location: ${loc}`);
+  if (budget) parts.push(`budget: ${budget} USD`);
+  if (parts.length) parts.push(`quality: ${$("pquality").value}`);
+  return [parts.join(", "), $("brief").value.trim()].filter(Boolean).join(". ");
+}
+
+function renderFiles(){
+  $("files").innerHTML = files.map((f,i) =>
+    `<li><span>${esc(f.name)} <small style="color:var(--muted)">${(f.size/1e6).toFixed(1)} MB</small></span>
+     <button data-i="${i}" aria-label="remove">✕</button></li>`).join("");
+  $("files").querySelectorAll("button").forEach(b => b.onclick = () => { files.splice(+b.dataset.i,1); renderFiles(); });
+}
+const MIME = ["application/pdf","image/jpeg","image/png","image/webp"];
+function addFiles(list){
+  for (const f of list){
+    const dot = f.name.lastIndexOf(".");
+    const ext = dot >= 0 ? f.name.slice(dot).toLowerCase() : "";
+    if (!ACCEPT.includes(ext) && !MIME.includes(f.type)) { alertBox(`${f.name}: only JPG, PNG, WEBP or PDF drawings are accepted.`); continue; }
+    const limit = (ext === ".pdf" || f.type === "application/pdf") ? 30e6 : 5e6;
+    if (f.size > limit) { alertBox(`${f.name} is ${(f.size/1e6).toFixed(1)} MB - the limit is ${limit/1e6} MB.`); continue; }
+    if (files.some(x => x.name === f.name && x.size === f.size)) continue;
+    files.push(f);
+  }
+  renderFiles();
+}
+function handleDrop(e){
+  const list = e.dataTransfer && e.dataTransfer.files;
+  if (!list || !list.length) {
+    return alertBox("The file didn't come through. Drag it from Windows File Explorer (dragging from VS Code doesn't pass the file), or click the box and choose it.");
+  }
+  addFiles(list);
+}
+const drop = $("drop");
+drop.onclick = () => $("picker").click();
+$("picker").onchange = e => { addFiles(e.target.files); e.target.value = ""; };
+// a file dropped anywhere on the page is added instead of the browser opening it
+document.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("over"); });
+document.addEventListener("dragleave", e => { if (!e.relatedTarget) drop.classList.remove("over"); });
+document.addEventListener("drop", e => { e.preventDefault(); drop.classList.remove("over"); handleDrop(e); });
+
+function alertBox(msg){
+  $("empty").hidden = true; $("result").hidden = false;
+  $("result").innerHTML = `<div class="banner bad">${esc(msg)}</div>`;
+}
+const toB64 = f => new Promise((ok, bad) => {
+  const r = new FileReader();
+  r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = bad; r.readAsDataURL(f);
+});
+
+const TOOL_LABEL = {set_project_info:"Project", add_concrete_element:"Concrete", add_masonry_wall:"Block wall",
+  add_finish:"Finish", add_structural_steel:"Steel", add_earthworks:"Earthworks", generate_concept_estimate:"Concept design",
+  generate_room_estimate:"Room scheme", add_openings:"Doors & windows",
+  add_custom_item:"Other item", remove_element:"Remove", record_assumption:"Assumption", ask_engineer:"Question",
+  review_takeoff:"Self-review", reject_brief:"Rejected", send_rfq_to_supplier:"RFQ"};
+let AGENTS = [];
+const COLORS = {}, NAMES = {}, AVATAR = {};
+// show people-friendly names; internal agent ids stay in the code, logs and tests
+const human = s => String(s ?? "").replace(/\b(ATLAS|ARCHON|STRUCTA|QUANT|MATERIA|COSTA|VISTA|VERITAS)\b/g, m => NAMES[m] || m);
+function feedLine(ev){
+  let text = ev.text;
+  if (ev.kind === "tool"){
+    const sp = text.indexOf(" "); const name = text.slice(0, sp); let args = {};
+    try { args = JSON.parse(text.slice(sp+1)); } catch {}
+    const detail = args.label || args.assumption || args.question || args.building_type || args.project_name || args.material || "";
+    text = `→ ${TOOL_LABEL[name] || name}${detail ? ": " + detail : ""}`;
+  } else if (ev.kind === "result") {
+    text = "  " + text.split("\n")[0];
+  }
+  const who = ev.agent ? `<b class="ag" style="color:${COLORS[ev.agent] || "inherit"}">${esc(human(ev.agent))}</b> ` : "";
+  return `<div class="${ev.kind}">${who}${esc(human(text))}</div>`;
+}
+
+const STATUS_LABEL = {pending:"queued", running:"working", done:"done", failed:"failed", skipped:"skipped"};
+function renderHQ(org, running){
+  if (!AGENTS.length) return;
+  const tasks = {}; ((org && org.tasks) || []).forEach(t => tasks[t.agent] = t);
+  const planned = !!(org && org.tasks && org.tasks.length);
+  const DEFAULT_LEVELS = [["ARCHON"], ["STRUCTA", "QUANT"], ["MATERIA", "COSTA", "VISTA"], ["VERITAS"]];
+  const levels = (org && org.levels && org.levels.length) ? org.levels : DEFAULT_LEVELS;
+  const chip = n => {
+    const t = tasks[n]; let cls = "idle", st = planned ? "not needed" : "idle";
+    if (t) { cls = t.status; st = STATUS_LABEL[t.status] || t.status; }
+    return `<div class="node ${cls}" style="border-color:${esc(COLORS[n] || "#888")}"><img src="/static/agents/${esc(AVATAR[n])}" alt="" width="48" height="48" style="border-radius:50%"><b>${esc(human(n))}</b><small>${esc(st)}</small></div>`;
+  };
+  const atlasCls = running ? "running" : (org && org.status && org.status !== "running") ? "done" : "idle";
+  const schema = `<div class="flow"><div class="lvl"><div class="node ${atlasCls}" style="border-color:${esc(COLORS.ATLAS || "#888")}"><img src="/static/agents/${esc(AVATAR.ATLAS)}" alt="" width="48" height="48" style="border-radius:50%"><b>ATLAS</b><small>${running ? "coordinating" : atlasCls === "done" ? "finished" : "idle"}</small></div></div>` +
+    levels.map(l => `<div class="arrow">↓</div><div class="lvl">${l.map(chip).join("")}</div>`).join("") +
+    `</div><p class="note">${planned ? "Plan for this request: agents on the same row ran in parallel; a row starts when the row above is done." : "Default workflow. ATLAS picks the real plan for each request."}</p>`;
+  $("hq").innerHTML = schema + AGENTS.map(a => {
+    let label = "idle", cls = "";
+    if (a.name === "ATLAS") {
+      if (running) { label = "coordinating"; cls = "running"; }
+      else if (org && org.status && org.status !== "running") {
+        label = org.status.replace("_", " ");
+        cls = org.status === "complete" ? "done" : org.status === "failed" ? "failed" : "warn";
+      }
+    } else if (planned) {
+      const t = tasks[a.name];
+      if (t) {
+        label = STATUS_LABEL[t.status] || t.status; cls = t.status;
+        if (t.started_s != null && t.finished_s != null) label += ` · ${(t.finished_s - t.started_s).toFixed(1)}s`;
+        if (t.attempts > 1) label += ` · ${t.attempts} runs`;
+      } else { label = "not needed"; }
+    }
+    return `<div class="floor${a.reports_to ? " sub" : ""}"><div class="fl">F${a.floor}</div>
+      <img class="av" src="/static/agents/${esc(a.avatar)}" alt="" width="44" height="44" style="background:none;border-radius:50%">
+      <div class="who"><b>${esc(a.display_name || a.name)}</b><span>${esc(a.title)}</span><small>${esc(a.department)} · ${esc(a.kind)}</small></div>
+      <div class="what">${esc(a.role)}</div><div class="st ${cls}">${esc(label)}</div></div>`;
+  }).join("");
+}
+$("opengraph").onclick = () => window.AgentGraph && AgentGraph.open();
+if (location.hash === "#graph" && window.AgentGraph) AgentGraph.open();     // deep link: /#graph
+fetch("/api/agents").then(r => r.json()).then(list => {
+  AGENTS = list; list.forEach(a => { COLORS[a.name] = a.color; NAMES[a.name] = a.display_name || a.name; AVATAR[a.name] = a.avatar; }); renderHQ(null, false);
+}).catch(() => { $("hq").innerHTML = '<div class="note">Could not load the team directory.</div>'; });
+
+function orgSections(j){
+  const o = j.org; if (!o) return "";
+  const out = o.outputs || {}, m = out.MATERIA, s = out.STRUCTA, ev = o.evaluation;
+  const badge = v => v ? '<span class="badge ok">sourced</span>' : '<span class="badge no">unverified</span>';
+  let html = "";
+  if (m && m.recommendations) {
+    html += `<h2 style="margin-top:16px">Recommended materials for this project</h2><ul class="advice">` + m.recommendations.map(r =>
+      `<li><b>${esc(r.category)}</b>: ${esc(r.recommendation)}${badge(r.verified)} <span class="badge no" style="background:transparent">${esc(r.confidence || "")} confidence</span>
+       <small>${esc((r.reasons || []).join("; "))}${(r.alternatives || []).length ? " · alternatives: " + esc(r.alternatives.join(", ")) : ""}${(r.sources || []).length ? " · sources: " + esc(r.sources.join(", ")) : ""}</small></li>`).join("") + `</ul>`;
+    if (m.quality_rationale) html += `<p class="note">Suggested quality: <b>${esc(m.suggested_quality)}</b>. ${esc(m.quality_rationale)}</p>`;
+    if ((m.caveats || []).length) html += `<p class="note"><b>Confirm before ordering:</b> ${esc(m.caveats.join("; "))}</p>`;
+    const ss = m.study_sources;
+    if (ss) {
+      const link = x => `<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.name)}</a>`;
+      html += `<details><summary>Learn more from trusted sources</summary><ul class="advice">` +
+        Object.entries(ss.by_category).map(([c, xs]) => `<li><b>${esc(c)}</b>: ${xs.map(link).join(" · ")}</li>`).join("") +
+        `<li><b>Local &amp; reference</b>: ${ss.always.map(link).join(" · ")}</li></ul><p class="note">${esc(ss.disclaimer)}</p></details>`;
+    }
+  }
+  if (s && s.considerations) {
+    html += `<h2 style="margin-top:16px">Engineering considerations (preliminary)</h2>`;
+    if (s.answer) html += `<p>${esc(s.answer)}</p>`;
+    html += `<ul class="advice">` + s.considerations.map(c =>
+      `<li><b>${esc(c.topic)}</b>: ${esc(c.note)}${badge(c.verified)}</li>`).join("") + `</ul>
+      <p class="note">Not a certified design: a licensed engineer must review this, and Lebanese requirements must be confirmed.</p>`;
+  }
+  const rows = (o.tasks || []).map(t => `<tr><td><b>${esc(human(t.agent))}</b></td><td>${esc(human(t.goal))}</td>
+    <td>${esc(t.status)}${t.error ? " - " + esc(t.error) : ""}</td>
+    <td class="n">${t.started_s != null && t.finished_s != null ? (t.finished_s - t.started_s).toFixed(1) + "s" : "-"}</td></tr>`).join("");
+  html += `<details open><summary>How the organization handled this request</summary>
+    <p class="note">Route: <b>${esc((o.route || {}).route)}</b> (${esc((o.route || {}).source)}). ${esc(human((o.route || {}).rationale))}</p>
+    ${rows ? `<div class="tablewrap"><table><thead><tr><th>Agent</th><th>Task</th><th>Status</th><th class="n">Time</th></tr></thead><tbody>${rows}</tbody></table></div>` : ""}
+    ${o.revisions ? `<p class="note">Revisions requested by the quality evaluator: ${o.revisions}</p>` : ""}`;
+  if (ev) {
+    html += `<h2 style="margin-top:14px">Quality check (independent code, no model)</h2>
+      <p class="note">${ev.counts.passed} of ${ev.counts.checks} checks passed · ${ev.counts.errors} error(s) · ${ev.counts.warnings} warning(s)</p>
+      <ul class="checks">${ev.checks.map(c => `<li>${c.passed ? "✓" : "✗"} ${esc(c.id.replace(/_/g, " "))} <span style="color:var(--muted)">- ${esc(c.detail)}</span></li>`).join("")}</ul>` +
+      (ev.issues.length ? `<ul class="list">${ev.issues.map(i => `<li class="${i.severity === "error" ? "badc" : ""}"><b>${esc(i.severity)}</b>: ${esc(i.message)}</li>`).join("")}</ul>` : "");
+  }
+  return html + `</details>`;
+}
+
+$("run").onclick = async () => {
+  const brief = composeBrief();
+  if (!brief && !files.length) return alertBox("Fill in the project type and space, type a brief, or attach a drawing first.");
+  const btn = $("run"); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Working…';
+  $("feed").innerHTML = ""; document.querySelector("details").open = true;
+  $("empty").hidden = false; $("empty").textContent = "Reading the brief and checking files…"; $("result").hidden = true;
+  renderHQ(null, true);
+  try {
+    const payload = {brief, engine: $("engine").value, files: await Promise.all(files.map(async f => ({name: f.name, data: await toB64(f)})))};
+    const r = await fetch("/api/jobs", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(payload)});
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || "Request failed");
+    jobId = j.job_id; poll();
+  } catch (e) { alertBox(e.message); done(); }
+};
+function done(){ const b = $("run"); b.disabled = false; b.textContent = "Analyse my project"; }
+
+async function poll(){
+  try {
+    const r = await fetch(`/api/jobs/${jobId}`); const j = await r.json();
+    if (!r.ok) { done(); renderHQ(null, false); return alertBox(j.error || "This analysis is no longer available."); }
+    $("feed").innerHTML = j.events.map(feedLine).join("") || '<div class="result">Starting…</div>';
+    $("feed").scrollTop = $("feed").scrollHeight;
+    renderHQ(j.org || null, j.status === "running");
+    if (window.AgentGraph) AgentGraph.update(j);
+    if (j.status === "running") {
+      const t = (j.org && j.org.tasks) || [];
+      $("empty").textContent = t.length ? `Working… ${t.filter(x => ["done","failed","skipped"].includes(x.status)).length} of ${t.length} agents finished`
+                                        : j.org ? "ATLAS is reading the request and planning…" : `Working… ${j.events.filter(e=>e.kind==="tool").length} steps so far`;
+      return setTimeout(poll, 1000);
+    }
+    done();
+    if (j.status === "rejected") return alertBox("Input rejected:\n" + j.problems.join("\n"));
+    if (j.status === "error") return alertBox(j.error);
+    renderBoq(j);
+  } catch (e) { setTimeout(poll, 2000); }
+}
+
+function renderBoq(j){
+  const b = j.boq;
+  $("empty").hidden = true; const out = $("result"); out.hidden = false;
+  if (!b) {                                    // no estimate: more information needed, rejected, or failed
+    const st = (j.org && j.org.status) || "";
+    const title = {needs_clarification: "More information needed", failed: "Could not complete", rejected: "Not a construction request"}[st] || "Result";
+    out.innerHTML = `<h2>${title}</h2><div class="banner ${st === "needs_clarification" ? "warn" : "bad"}" style="white-space:pre-wrap">${esc(human(j.summary || ""))}</div>${orgSections(j)}`;
+    return;
+  }
+  if (b.rejected) { out.innerHTML = `<div class="banner bad">Not a construction request: ${esc(b.rejected)}</div><div class="summary">${esc(j.summary)}</div>`; return; }
+  let rows = "", cat = null;
+  for (const l of b.lines){
+    if (l.category !== cat){ rows += `<tr class="cat"><td colspan="5">${esc(l.category)}</td></tr>`; cat = l.category; }
+    rows += `<tr><td>${esc(l.material)}</td><td class="n">${qty(l.order_qty)}</td><td>${esc(l.unit)}</td>
+             <td class="n">${money(l.unit_price_usd)}</td><td class="n">${money(l.total_usd)}</td></tr>`;
+  }
+  const scene3d = (((j.org || {}).outputs || {}).VISTA || {}).scene || null;
+  const bud = b.budget;
+  const budgetCard = bud
+    ? `<div class="stat"><b class="${bud.difference_usd >= 0 ? "good" : "badc"}">${bud.difference_usd >= 0 ? "Within" : "Over"} budget</b>
+       <span>${money(Math.abs(bud.difference_usd))} ${bud.difference_usd >= 0 ? "left" : "over"} · ${bud.used_pct}% of ${money(bud.budget_usd)}</span></div>`
+    : `<div class="stat"><b>${b.lines.length}</b><span>material lines</span></div>`;
+  out.innerHTML = `
+    <h2>Estimate · ${esc(b.project)}</h2>
+    ${["concept","room"].includes(b.estimate_type) ? '<div class="banner warn"><b>Early estimate</b>: no drawings yet, typically within ±25%. Replace with a detailed take-off once drawings exist.</div>' : ""}
+    ${b.price_status !== "verified" ? '<div class="banner warn"><b>Placeholder prices.</b> There is no verified supplier source yet, so every cost is indicative only.</div>' : ""}
+    ${j.org && j.org.status === "partial" ? '<div class="banner warn"><b>Partly complete.</b> Some steps did not finish or have unresolved issues: see the details below.</div>' : ""}
+    ${b.warnings.length ? `<div class="banner bad"><b>Check before ordering:</b><ul class="list">${b.warnings.map(w=>`<li>${esc(w)}</li>`).join("")}</ul></div>` : ""}
+    ${scene3d ? `<div id="v3d" class="drawing" style="height:380px" aria-label="Interactive 3D concept model"></div><p class="note">Drag to rotate, scroll to zoom. Conceptual massing drawn from the estimate's own numbers, not a design.</p>` : ""}
+    ${j.has_drawing ? `<img class="drawing" src="/api/jobs/${jobId}/drawing.svg" alt="Concept visual of the estimated result">` : ""}
+    <div class="stats">
+      <div class="stat"><b>${money(b.grand_total_usd)}</b><span>total incl. labour (${Math.round(b.labour_allowance_pct*100)}%)</span></div>
+      <div class="stat"><b>${money(b.total_usd)}</b><span>materials · ${esc(b.quality)} quality</span></div>
+      ${budgetCard}
+      <div class="stat"><b>$${j.run.cost_usd.toFixed(3)}</b><span>AI cost · ${j.run.turns} steps · ${j.run.human_interventions} questions</span></div>
+    </div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Material</th><th class="n">Qty</th><th>Unit</th><th class="n">Unit price</th><th class="n">Total</th></tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot><tr><td colspan="4">Materials total (indicative prices)</td><td class="n">${money(b.total_usd)}</td></tr>
+        <tr><td colspan="4" style="font-weight:400;font-size:14px;border-top:0">Labour &amp; installation allowance</td><td class="n" style="font-weight:400;font-size:14px;border-top:0">${money(b.labour_allowance_usd)}</td></tr>
+        <tr><td colspan="4">Estimated total incl. labour</td><td class="n">${money(b.grand_total_usd)}</td></tr></tfoot>
+    </table></div>
+    <div class="row" style="margin-top:14px">
+      <a class="btn ghost" href="/api/jobs/${jobId}/csv">Download CSV (Excel)</a>
+      <a class="btn ghost" href="/api/jobs/${jobId}/report" target="_blank" rel="noopener">Printable report</a>
+      ${j.has_drawing ? `<a class="btn ghost" href="/api/jobs/${jobId}/drawing.svg" target="_blank" rel="noopener">Open drawing</a>` : ""}
+    </div>
+    ${j.summary ? `<div class="summary">${esc(human(j.summary))}</div>` : ""}
+    <h2 style="margin-top:16px">Assumptions to confirm</h2>
+    <ul class="list">${b.assumptions.map(a=>`<li>${esc(a)}</li>`).join("") || "<li>None</li>"}</ul>
+    ${orgSections(j)}
+    <details>
+      <summary>Send to a supplier for a quote (needs your confirmation)</summary>
+      <input type="text" id="sname" placeholder="Supplier name">
+      <input type="text" id="scontact" placeholder="Supplier email or phone">
+      <input type="text" id="smsg" placeholder="Message (optional)">
+      <input type="text" id="sconfirm" placeholder='Type YES to confirm sending'>
+      <button class="btn full" id="sendrfq">Send request for quotation</button>
+      <div id="rfqout" class="note"></div>
+    </details>`;
+  if (scene3d && $("v3d")) {
+    let ok = false;
+    try { ok = window.mountViewer && window.mountViewer($("v3d"), scene3d); } catch (e) { ok = false; }
+    if (!ok) $("v3d").remove();                                  // no WebGL: the 2D drawing below still shows
+  }
+  $("sendrfq").onclick = async () => {
+    const body = {supplier_name:$("sname").value, supplier_contact:$("scontact").value, message:$("smsg").value, confirm:$("sconfirm").value.trim()};
+    const r = await fetch(`/api/jobs/${jobId}/rfq`, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body)});
+    const j2 = await r.json(); $("rfqout").textContent = j2.result || j2.error;
+  };
+}
+</script>
+</body>
+</html>
