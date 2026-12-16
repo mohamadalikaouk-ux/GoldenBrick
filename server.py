@@ -277,6 +277,8 @@ class Handler(BaseHTTPRequestHandler):
         parts = self.path.split("?")[0].strip("/").split("/")
         if parts == [""]:
             return self._send(200, INDEX.read_bytes(), "text/html; charset=utf-8")
+        if parts == ["subscribe"]:                                 # demo checkout page: no card data is ever sent to the server
+            return self._send(200, (HERE / "web" / "subscribe.html").read_bytes(), "text/html; charset=utf-8")
         if parts == ["api", "auth", "me"]:
             uid = self._owner()
             return self._json(200, {"email": STORE.email_of(uid) or "Guest (demo)"}) if uid else self._json(401, {"error": "Please sign in."})
